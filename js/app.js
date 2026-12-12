@@ -28,11 +28,13 @@ function intro() {
   if (!loader) { document.body.insertAdjacentHTML('afterbegin', loaderTpl); loader = $('#loader'); }
   document.body.classList.add('is-loading');
 
-  // drifting stills: left and right lanes, three depths
-  const lanes = [3, 12, 21, 70, 79, 88], depth = [[.55, 9, 3], [.8, 12, 1], [1, 15, 0]];
-  $('.ld-drift').innerHTML = Array.from({ length: 15 }, (_, i) => {
-    const [sc, dur, blur] = depth[i % 3], w = W[(i * 5) % W.length];
-    return `<img src="${esc(img(w))}" alt="" style="--x:${lanes[i % lanes.length] + (i % 2) * 2}vw;--s:${sc};--b:${blur}px;--d:${dur}s;--o:${(-(i * 1.37) % dur).toFixed(2)}s">`;
+  // drifting stills: random works, lanes, speeds and start points; faster frames smear more (vertical motion blur)
+  const rnd = (lo, hi) => lo + Math.random() * (hi - lo);
+  const pool = W.slice().sort(() => Math.random() - .5);
+  $('.ld-drift').innerHTML = Array.from({ length: 16 }, (_, i) => {
+    const near = Math.random(), sc = .5 + near * .55, dur = rnd(5.5, 12) - near * 2.5;
+    const mb = Math.round(1 + (12 - dur) * 1.6 + near * 4), side = i % 2 ? rnd(66, 92) : rnd(2, 26);
+    return `<img src="${esc(img(pool[i % pool.length]))}" alt="" style="--x:${side.toFixed(1)}vw;--s:${sc.toFixed(2)};--d:${dur.toFixed(2)}s;--o:${(-rnd(0, dur)).toFixed(2)}s;--mb:url(#mb${Math.min(4, Math.max(1, Math.round(mb / 5)))});--b:${near < .3 ? 2 : 0}px">`;
   }).join('');
 
   // rolling counter: three digit reels

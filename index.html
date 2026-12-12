@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body class="is-loading">
 
@@ -17,6 +17,12 @@
 <div id="loader" aria-hidden="true">
   <div class="ld-bg"></div>
   <div class="ld-drift"></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="mb1" x="0" y="-40%" width="100%" height="180%"><feGaussianBlur stdDeviation="0 5"/></filter>
+    <filter id="mb2" x="0" y="-40%" width="100%" height="180%"><feGaussianBlur stdDeviation="0 10"/></filter>
+    <filter id="mb3" x="0" y="-50%" width="100%" height="200%"><feGaussianBlur stdDeviation="0 16"/></filter>
+    <filter id="mb4" x="0" y="-60%" width="100%" height="220%"><feGaussianBlur stdDeviation="0.6 24"/></filter>
+  </defs></svg>
   <div class="ld-count"><span class="reel"><span class="col"></span></span><span class="reel"><span class="col"></span></span><span class="reel"><span class="col"></span></span></div>
   <div class="ld-name"><span class="ld-a" data-t="Arthur"></span><span class="ld-win"><img alt=""></span><span class="ld-b" data-t="Podzolkin"></span></div>
   <p class="mono ld-role">Director of Photography</p>
@@ -107,7 +113,7 @@
 
 <div id="cursor" class="mono" aria-hidden="true"><span><i></i>Play</span></div>
 
-<script src="js/works.js?v=22"></script>
-<script src="js/app.js?v=22"></script>
+<script src="js/works.js?v=23"></script>
+<script src="js/app.js?v=23"></script>
 </body>
 </html>
