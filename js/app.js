@@ -1,0 +1,403 @@
+{
+const W = window.WORKS, S = window.SITE;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const pad = (n, l = 2) => String(n).padStart(l, '0');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const img = w => w.image || `img/${w.slug}.webp`;
+const tc = s => { s = Math.max(0, s || 0); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(Math.floor(s) % 60)}:${pad(Math.floor((s % 1) * 25))}`; };
+// Inside a sandboxed preview frame third-party players are blocked: show stills there.
+const PREVIEW = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const small = matchMedia('(max-width: 820px)').matches;
+
+let items = W.slice(), idx = 0, busy = false;
+
+/* ---------- preloader: fixed 4.8 s sequence (replay with #intro or "Replay intro") ----------
+   0.0  stills drift up the edges in three depths; a rolling counter runs 000 → 100
+   1.7  the counter rolls away, the name racks into focus letter by letter
+   2.8  the name parts, the works flash through the opening window
+   4.0  the window flies onto the home frame and the page lands */
+const loaderTpl = $('#loader').outerHTML;
+W.forEach(w => { const i = new Image(); i.src = img(w); });
+const T = { name: 1700, split: 2800, land: 4000 };
+let introBusy = false;
+function intro() {
+  if (introBusy) return; introBusy = true;
+  let loader = $('#loader');
+  if (!loader) { document.body.insertAdjacentHTML('afterbegin', loaderTpl); loader = $('#loader'); }
+  document.body.classList.add('is-loading');
+
+  // drifting stills: left and right lanes, three depths
+  const lanes = [3, 12, 21, 70, 79, 88], depth = [[.55, 9, 3], [.8, 12, 1], [1, 15, 0]];
+  $('.ld-drift').innerHTML = Array.from({ length: 15 }, (_, i) => {
+    const [sc, dur, blur] = depth[i % 3], w = W[(i * 5) % W.length];
+    return `<img src="${esc(img(w))}" alt="" style="--x:${lanes[i % lanes.length] + (i % 2) * 2}vw;--s:${sc};--b:${blur}px;--d:${dur}s;--o:${(-(i * 1.37) % dur).toFixed(2)}s">`;
+  }).join('');
+
+  // rolling counter: three digit reels
+  const cols = $$('.ld-count .col');
+  cols.forEach(c => c.innerHTML = Array.from({ length: 10 }, (_, n) => `<span>${n}</span>`).join(''));
+  const t0 = performance.now(), ease = t => 1 - (1 - t) ** 3;
+  (function count() {
+    const p = Math.min(1, (performance.now() - t0) / (T.name - 250));
+    const v = Math.round(ease(p) * 100), d = [Math.floor(v / 100), Math.floor(v / 10) % 10, v % 10];
+    cols.forEach((c, i) => { c.style.transform = `translateY(${-d[i] * 10}%)`; });
+    if (p < 1) requestAnimationFrame(count);
+  })();
+
+  const at = (ms, fn) => setTimeout(fn, ms);
+  at(T.name, () => {               // counter out, name racks into focus
+    loader.classList.add('named');
+    $$('.ld-a, .ld-b').forEach((el, k) => {
+      el.innerHTML = [...el.dataset.t].map((c, i) => `<span class="lc"><span style="animation-delay:${(k * .12 + i * .05).toFixed(2)}s">${esc(c)}</span></span>`).join('');
+    });
+  });
+  at(T.split, () => {              // name parts, works flash through the window
+    loader.classList.add('split');
+    const wimg = $('.ld-win img'); let k = 0;
+    const flash = setInterval(() => { wimg.src = img(W[k++ % W.length]); }, 85);
+    at(T.land - T.split - 150, () => { clearInterval(flash); wimg.src = img(items[0]); });
+  });
+  at(T.land, () => {               // the window lands exactly on the home frame
+    document.body.classList.add('instant');
+    closeAbout(); setView('slider'); go(0, true);
+    document.body.classList.remove('is-loading');
+    at(1500, () => document.body.classList.remove('instant'));
+    const win = $('.ld-win'), r1 = win.getBoundingClientRect(), r2 = $('.frame').getBoundingClientRect();
+    const hold = document.createElement('span'); hold.style.cssText = `width:${r1.width}px;flex:none`; win.before(hold);
+    Object.assign(win.style, { position: 'fixed', left: r1.left + 'px', top: r1.top + 'px', width: r1.width + 'px', height: r1.height + 'px', margin: 0 });
+    loader.classList.add('land');
+    win.animate([{ left: r1.left + 'px', top: r1.top + 'px', width: r1.width + 'px', height: r1.height + 'px' },
+                 { left: r2.left + 'px', top: r2.top + 'px', width: r2.width + 'px', height: r2.height + 'px' }],
+                { duration: 850, easing: 'cubic-bezier(.83,0,.17,1)', fill: 'forwards' });
+    at(900, () => loader.classList.add('gone'));
+    at(1500, () => { loader.parentNode && loader.parentNode.removeChild(loader); introBusy = false; });
+  });
+}
+// start only once the page is actually on screen, so the intro is never missed in a background tab
+function startIntro() {
+  if (document.visibilityState !== 'visible') return document.addEventListener('visibilitychange', startIntro, { once: true });
+  const go2 = () => setTimeout(intro, 150);
+  document.fonts && document.fonts.ready ? document.fonts.ready.then(go2) : go2();
+}
+addEventListener('hashchange', () => { if (location.hash === '#intro') intro(); });
+
+/* ---------- full-screen background ---------- */
+const bg = $('#bg'); let bgKey = '', bgTimer = 0;
+function bgEmbed(v) {
+  if (!v || PREVIEW || small) return null;
+  const f = document.createElement('iframe');
+  f.allow = 'autoplay; fullscreen'; f.tabIndex = -1; f.title = '';
+  if (v.type === 'vimeo') f.src = `https://player.vimeo.com/video/${v.id}?background=1&autoplay=1&muted=1&loop=1&dnt=1`;
+  else if (v.type === 'wistia') f.src = `https://fast.wistia.net/embed/iframe/${v.id}?autoPlay=true&muted=true&silentAutoPlay=allow&endVideoBehavior=loop&playbar=false&playButton=false&smallPlayButton=false&volumeControl=false&fullscreenButton=false&settingsControl=false&controlsVisibleOnLoad=false&fitStrategy=cover`;
+  else return null;
+  f.onload = () => setTimeout(() => f.classList.add('ready'), 900);
+  return f;
+}
+// w: work; live=false for quick hover changes (list view) where only stills/loops are used
+function setBg(w, live = true) {
+  const key = w.slug + live; if (key === bgKey) return; bgKey = key;
+  clearTimeout(bgTimer);
+  const l = document.createElement('div'); l.className = 'bgl';
+  // one full-screen clip; the frame in the centre is a window onto it
+  l.innerHTML = live && w.loop
+    ? `<video src="${esc(w.loop)}" poster="${esc(img(w))}" muted loop playsinline autoplay></video>`
+    : `<img src="${esc(img(w))}" alt="">`;
+  bg.appendChild(l);
+  requestAnimationFrame(() => requestAnimationFrame(() => l.classList.add('on')));
+  $$('.bgl', bg).slice(0, -1).forEach(o => { o.classList.remove('on'); setTimeout(() => o.parentNode && o.parentNode.removeChild(o), 1500); });
+  // no loop file: stream the film itself muted, full screen
+  if (live && !w.loop) bgTimer = setTimeout(() => { const f = bgEmbed(w.video); if (f && l.isConnected) l.appendChild(f); }, 1400);
+}
+
+/* ---------- filters + index ---------- */
+$('.filters').innerHTML = [['all', 'All']].concat(Object.entries(S.categories)).map(([k, v]) => {
+  const n = k === 'all' ? W.length : W.filter(w => w.cat === k).length;
+  return `<button data-f="${k}" class="${k === 'all' ? 'on' : ''}">${esc(v)}<sup>${n}</sup></button>`;
+}).join('');
+$('.filters').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('.filters button').forEach(x => x.classList.toggle('on', x === b));
+  items = b.dataset.f === 'all' ? W.slice() : W.filter(w => w.cat === b.dataset.f);
+  renderList(); go(0, true);
+});
+/* ---------- slider ---------- */
+const frame = $('.frame-inner');
+const swap = (sel, html) => { $(sel).innerHTML = `<span class="swap">${html}</span>`; };
+let frameT = 0, frameStart = 0;
+
+let moved = 0;
+function go(n, first) {
+  if (!items.length) return;
+  n = (n + items.length) % items.length;
+  if ((busy && !first) || (n === idx && !first)) return;
+  busy = true; setTimeout(() => busy = false, reduce ? 50 : 950);
+  if (!first && ++moved > 1) $('.hint').classList.add('seen');
+  idx = n; const w = items[idx];
+
+  // the frame blinks like a shutter while the clip behind it changes
+  const fr0 = $('.frame'); fr0.classList.remove('cut'); void fr0.offsetWidth; fr0.classList.add('cut');
+
+  // title: letters rise one by one
+  let k = 0;
+  $('.s-title').innerHTML = w.title.split(' ').map(wd => `<span class="w">${[...wd].map(c => `<span class="ch" style="--i:${k++}">${esc(c)}</span>`).join('')}</span>`).join(' ');
+  $('.s-title').setAttribute('aria-label', w.title);
+  swap('.m-artist', esc(w.artist ? w.artist + ' — ' + w.kind : w.kind));
+  swap('.m-year', esc('Director of Photography' + (w.year ? ' · ' + w.year : '')));
+  swap('.m-num', `<b>${pad(idx + 1)}</b> / ${pad(items.length)}`);
+  swap('.m-client', esc(w.client === w.artist ? '' : w.client));
+  frameStart = performance.now();
+  if ($('#slider').classList.contains('on')) setBg(w, true);
+}
+
+$('.frame').onclick = () => openPlayer(items, idx, $('.frame'));
+let wheelLock = 0;
+$('#slider').addEventListener('wheel', e => {
+  e.preventDefault();
+  const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+  const now = Date.now(); if (now < wheelLock || Math.abs(d) < 8) return;
+  wheelLock = now + 1000; go(idx + (d > 0 ? 1 : -1));
+}, { passive: false });
+let tx = null, ty = null;
+$('#slider').addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+$('#slider').addEventListener('touchend', e => {
+  if (tx == null) return;
+  const dx = tx - e.changedTouches[0].clientX, dy = ty - e.changedTouches[0].clientY; tx = ty = null;
+  const d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+  if (Math.abs(d) > 40) go(idx + (d > 0 ? 1 : -1));
+});
+
+/* ---------- list with floating preview ---------- */
+const float = $('.float'), fimg = $('.float img');
+function renderList() {
+  $('#list ul').innerHTML = items.map((w, i) => `
+    <li data-i="${i}" style="--i:${i}" tabindex="0">
+      <span class="mono dim l-num">${pad(i + 1)}</span>
+      <span class="l-title">${esc(w.title)}</span>
+      <span class="mono dim l-client">${esc(w.artist ? w.artist + ' · ' + w.kind : w.kind)}<br>${esc(w.client)}</span>
+      <span class="mono dim l-cat">${esc(S.categories[w.cat])}</span>
+    </li>`).join('');
+}
+renderList();
+const list = $('#list');
+list.addEventListener('click', e => { const li = e.target.closest('li'); if (li) openPlayer(items, +li.dataset.i, getComputedStyle(float).opacity > .5 ? float : li); });
+list.addEventListener('keydown', e => { const li = e.target.closest('li'); if (li && e.key === 'Enter') openPlayer(items, +li.dataset.i); });
+list.addEventListener('mousemove', e => {
+  const li = e.target.closest('li');
+  float.style.left = e.clientX + 'px'; float.style.top = e.clientY + 'px';
+  if (!li) return float.classList.remove('on');
+  const w = items[+li.dataset.i];
+  if (fimg.getAttribute('src') !== img(w)) fimg.src = img(w);
+  float.classList.add('on'); setBg(w, false);
+});
+list.addEventListener('mouseleave', () => float.classList.remove('on'));
+
+function setView(v) {
+  $$('.view').forEach(x => x.classList.toggle('on', x.id === v));
+  $$('.toggle button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (v === 'list') { const ul = $('#list ul'); ul.innerHTML = ul.innerHTML; list.scrollTop = 0; }
+  else setBg(items[idx], true);
+  try { localStorage.setItem('ap-view', v); } catch (e) {}
+}
+$('.toggle').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); });
+
+/* ---------- nav / about / contact pages ---------- */
+const about = $('#about'), contactp = $('#contactp');
+function openPage(el) {
+  [about, contactp].forEach(p => { const on = p === el; p.classList.toggle('on', on); p.setAttribute('aria-hidden', String(!on)); });
+  el.scrollTop = 0; document.body.classList.add('paged');
+  const v = el.querySelector('video'); if (v) v.play().catch(() => {});
+}
+function closeAbout() { document.body.classList.remove('paged'); [about, contactp].forEach(p => { p.classList.remove('on'); p.setAttribute('aria-hidden', 'true'); }); }
+const pageOpen = () => about.classList.contains('on') || contactp.classList.contains('on');
+const markNav = g => $$('nav a').forEach(x => x.classList.toggle('on', x.dataset.go === g));
+$$('[data-go]').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault(); const g = a.dataset.go;
+  if (g === 'work') { closeAbout(); closePlayer(); markNav('work'); }
+  if (g === 'about') { openPage(about); markNav('about'); }
+  if (g === 'contact') { openPage(contactp); markNav('contact'); }
+  if (g === 'reel') openPlayer([{ slug: 'reel', title: 'Showreel', kind: 'Showreel', cat: 'film', client: S.name, credits: [['Director of Photography', S.name]], video: S.reel, image: 'img/le-cri.webp' }], 0);
+}));
+
+
+/* ---------- player ---------- */
+const P = $('#player'), media = $('.p-media'), note = $('.p-note');
+const ICON = {
+  play: '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 16 16"><path d="M4 2h3v12H4zM9 2h3v12H9z" fill="currentColor"/></svg>',
+  vol: '<svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path d="M11 5c1.3 1.6 1.3 4.4 0 6" fill="none" stroke="currentColor"/></svg>',
+  mute: '<svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor"/></svg>'
+};
+let plist = [], pi = 0, api = null, idleT = 0, dur = 0;
+const loadScript = src => new Promise((res, rej) => {
+  if (document.querySelector(`script[src="${src}"]`)) return res();
+  const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+});
+function setProgress(t, d, b) {
+  if (d) dur = d;
+  if (t != null) { $('.p-time').textContent = tc(t); $('.p-fill').style.width = dur ? (t / dur * 100) + '%' : 0; }
+  $('.p-dur').textContent = tc(dur);
+  if (b != null) $('.p-buf').style.width = b * 100 + '%';
+}
+const setPlaying = p => { $('.p-play').innerHTML = p ? ICON.pause : ICON.play; };
+const setMuted = m => { $('.p-mute').innerHTML = m ? ICON.mute : ICON.vol; };
+
+// One adapter for every source: {toggle, seek(fraction), mute(bool), muted, destroy}
+async function mount(w) {
+  media.innerHTML = ''; note.classList.remove('on'); dur = 0; setProgress(0, 0, 0); api = null;
+  const v = w.video || {};
+  if (v.type === 'mp4') {
+    const el = Object.assign(document.createElement('video'), { src: v.src, poster: img(w), playsInline: true, autoplay: true, preload: 'auto' });
+    media.appendChild(el);
+    el.addEventListener('timeupdate', () => setProgress(el.currentTime, el.duration, el.buffered.length ? el.buffered.end(el.buffered.length - 1) / el.duration : 0));
+    el.addEventListener('play', () => setPlaying(true)); el.addEventListener('pause', () => setPlaying(false));
+    el.addEventListener('ended', () => next());
+    el.addEventListener('click', () => api.toggle());
+    el.play().catch(() => { el.muted = true; setMuted(true); el.play().catch(() => {}); });
+    return api = { toggle: () => el.paused ? el.play() : el.pause(), seek: f => el.currentTime = f * el.duration, mute: m => { el.muted = m; setMuted(m); }, get muted() { return el.muted; }, destroy: () => el.pause() };
+  }
+  if (PREVIEW) {
+    media.innerHTML = `<img class="kb" src="${esc(img(w))}" alt="">`;
+    const url = v.type === 'vimeo' ? `https://vimeo.com/${v.id}` : `https://fast.wistia.net/embed/iframe/${v.id}`;
+    note.innerHTML = `Preview: the film plays here on the live site · <a href="${url}" target="_blank" rel="noopener">watch now ↗</a>`;
+    note.classList.add('on'); setPlaying(false);
+    return api = { toggle() {}, seek() {}, mute() {}, muted: false, destroy() {} };
+  }
+  if (v.type === 'vimeo') {
+    await loadScript('https://player.vimeo.com/api/player.js');
+    const f = document.createElement('iframe');
+    f.src = `https://player.vimeo.com/video/${v.id}?autoplay=1&controls=0&title=0&byline=0&portrait=0&dnt=1&playsinline=1`;
+    f.allow = 'autoplay; fullscreen; picture-in-picture';
+    const shield = Object.assign(document.createElement('div'), { className: 'shield' });
+    media.append(f, shield);
+    const vp = new Vimeo.Player(f); let playing = true, muted = false;
+    vp.on('timeupdate', d => setProgress(d.seconds, d.duration));
+    vp.on('progress', d => setProgress(null, d.duration, d.percent));
+    vp.on('play', () => setPlaying(playing = true)); vp.on('pause', () => setPlaying(playing = false));
+    vp.on('ended', () => next());
+    vp.play().catch(() => { vp.setMuted(true); setMuted(muted = true); vp.play().catch(() => {}); });
+    shield.onclick = () => api.toggle();
+    return api = { toggle: () => playing ? vp.pause() : vp.play(), seek: x => vp.getDuration().then(d => vp.setCurrentTime(x * d)), mute: m => { vp.setMuted(m); setMuted(muted = m); }, get muted() { return muted; }, destroy: () => vp.destroy().catch(() => {}) };
+  }
+  if (v.type === 'wistia') {
+    await loadScript('https://fast.wistia.com/assets/external/E-v1.js');
+    const d = document.createElement('div'); d.className = `wistia_embed wistia_async_${v.id}`;
+    const shield = Object.assign(document.createElement('div'), { className: 'shield' });
+    media.append(d, shield);
+    return new Promise(res => {
+      (window._wq = window._wq || []).push({ id: v.id, options: { autoPlay: true, playbar: false, playButton: false, smallPlayButton: false, volumeControl: false, fullscreenButton: false, settingsControl: false, controlsVisibleOnLoad: false, playerColor: '0a1120', videoFoam: false, fitStrategy: 'contain' },
+        onReady: wv => {
+          let muted = false;
+          wv.bind('timechange', t => setProgress(t, wv.duration()));
+          wv.bind('play', () => setPlaying(true)); wv.bind('pause', () => setPlaying(false)); wv.bind('end', () => next());
+          shield.onclick = () => api.toggle();
+          wv.play();
+          res(api = { toggle: () => wv.state() === 'playing' ? wv.pause() : wv.play(), seek: x => wv.time(x * wv.duration()), mute: m => { m ? wv.mute() : wv.unmute(); setMuted(muted = m); }, get muted() { return muted; }, destroy: () => wv.remove() });
+        } });
+    });
+  }
+}
+function fill(w, i, n) {
+  $('.p-count').textContent = `${pad(i + 1)} / ${pad(n)}`;
+  $('.p-title').textContent = (w.artist ? w.artist + ' — ' : '') + w.title;
+  $('.p-kind').textContent = w.kind;
+  $('.p-ptitle').textContent = w.title;
+  $('.p-panel dl').innerHTML = (w.credits || []).map(([k, v], i) => `<div class="cr" style="--i:${i}"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+  $('.p-nav').style.display = n > 1 ? '' : 'none';
+}
+function show(i) {
+  if (api) api.destroy();
+  pi = (i + plist.length) % plist.length; const w = plist[pi];
+  fill(w, pi, plist.length); setMuted(false); setPlaying(true); mount(w);
+}
+function openPlayer(lst, i, from) {
+  plist = lst; P.classList.remove('info');
+  const src = from && from.offsetParent !== null ? from.getBoundingClientRect() : null;
+  P.classList.add('on'); P.setAttribute('aria-hidden', 'false');
+  show(i); wake();
+  // zoom-in: the window itself becomes the player. From the frame, the picture starts exactly where the
+  // full-screen clip already is (same scale and position), cropped to the window, then grows into the player.
+  const r = media.getBoundingClientRect();
+  bg.getAnimations().forEach(a => a.cancel()); media.getAnimations().forEach(a => a.cancel());
+  if (src && r.width && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const ease = 'cubic-bezier(.62,.02,.12,1)', D = 1700;
+    let k, tx, ty, clip;
+    if (from === $('.frame')) {
+      const cw = Math.max(innerWidth, innerHeight * r.width / r.height), ch = cw * r.height / r.width;
+      const ox = (innerWidth - cw) / 2, oy = (innerHeight - ch) / 2; k = cw / r.width;
+      tx = innerWidth / 2 - (r.left + r.width / 2); ty = innerHeight / 2 - (r.top + r.height / 2);
+      const l = (src.left - ox) / k, t = (src.top - oy) / k, rt = r.width - (src.right - ox) / k, bt = r.height - (src.bottom - oy) / k;
+      clip = `inset(${t}px ${rt}px ${bt}px ${l}px round ${10 / k}px)`;
+    } else {
+      k = Math.max(src.width / r.width, src.height / r.height);
+      const cx = Math.max(0, (r.width - src.width / k) / 2), cy = Math.max(0, (r.height - src.height / k) / 2);
+      tx = src.left + src.width / 2 - (r.left + r.width / 2); ty = src.top + src.height / 2 - (r.top + r.height / 2);
+      clip = `inset(${cy}px ${cx}px ${cy}px ${cx}px round ${2 / k}px)`;
+    }
+    // a still of the work on top while the film loads, so the zoom never shows a black or half-loaded box
+    const w = plist[pi], cover = Object.assign(document.createElement('img'), { className: 'p-cover', src: img(w), alt: '' });
+    media.appendChild(cover); setTimeout(() => { cover.classList.add('off'); setTimeout(() => cover.remove(), 900); }, D + 300);
+    media.animate([{ transform: `translate(${tx}px,${ty}px) scale(${k})`, clipPath: clip },
+                   { transform: 'none', clipPath: 'inset(0px 0px 0px 0px round 0px)' }], { duration: D, easing: ease });
+    bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D, easing: ease, fill: 'forwards' });
+    P.classList.add('zoom'); clearTimeout(openPlayer.z); openPlayer.z = setTimeout(() => P.classList.remove('zoom'), D);
+  }
+  clearTimeout(openPlayer.t); openPlayer.t = setTimeout(() => { if (P.classList.contains('on')) bg.style.visibility = 'hidden'; }, 1750);
+}
+function closePlayer() {
+  if (!P.classList.contains('on')) return;
+  P.classList.remove('on', 'info'); P.setAttribute('aria-hidden', 'true'); clearTimeout(openPlayer.t); bg.style.visibility = '';
+  bg.getAnimations().forEach(a => a.cancel()); bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  if (api) api.destroy(); api = null;
+  setTimeout(() => { if (!P.classList.contains('on')) media.innerHTML = ''; }, 600);
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+const next = () => show(pi + 1), prev = () => show(pi - 1);
+$('.p-close').onclick = closePlayer;
+$('.p-next').onclick = next; $('.p-prev').onclick = prev;
+$('.p-info').onclick = () => P.classList.toggle('info');
+$('.p-play').onclick = () => api && api.toggle();
+$('.p-mute').onclick = () => api && api.mute(!api.muted);
+$('.p-full').onclick = () => {
+  try { const f = document.fullscreenElement ? document.exitFullscreen() : P.requestFullscreen(); if (f && f.catch) f.catch(() => {}); } catch (e) {}
+};
+$('.p-track').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); api && api.seek((e.clientX - r.left) / r.width); });
+function wake() { P.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => P.classList.add('idle'), 2600); }
+P.addEventListener('mousemove', wake); P.addEventListener('touchstart', wake, { passive: true });
+
+/* ---------- keyboard ---------- */
+addEventListener('keydown', e => {
+  if (P.classList.contains('on')) {
+    if (e.key === 'Escape') closePlayer();
+    else if (e.key === ' ') { e.preventDefault(); api && api.toggle(); }
+    else if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') prev();
+    else if (e.key === 'm') api && api.mute(!api.muted);
+    wake(); return;
+  }
+  if (pageOpen()) { if (e.key === 'Escape') { closeAbout(); markNav('work'); } return; }
+  if (!$('#slider').classList.contains('on')) return;
+  if (['ArrowDown', 'ArrowRight', 'PageDown'].includes(e.key)) go(idx + 1);
+  if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key)) go(idx - 1);
+  if (e.key === 'Enter' && e.target === document.body) openPlayer(items, idx);
+});
+
+/* ---------- 'Play' label that drifts after the cursor over the frame ---------- */
+const cur = $('#cursor'), fr = $('.frame');
+let cx = innerWidth / 2, cy = innerHeight / 2, mx = cx, my = cy, curOn = false;
+addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+fr.addEventListener('mouseenter', e => { if (!curOn) { cx = e.clientX; cy = e.clientY; } curOn = true; cur.classList.add('on'); });
+fr.addEventListener('mouseleave', () => { curOn = false; cur.classList.remove('on'); });
+(function follow() {
+  const k = reduce ? 1 : 0.09; cx += (mx - cx) * k; cy += (my - cy) * k;
+  cur.style.transform = `translate3d(${cx}px,${cy}px,0)`;
+  requestAnimationFrame(follow);
+})();
+
+/* ---------- Berlin time as running timecode (25 fps) ---------- */
+const berlin = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+setInterval(() => { const d = new Date(); $('#tc').textContent = berlin.format(d) + ':' + pad(Math.floor(d.getMilliseconds() / 40)); }, 40);
+
+$('[data-intro]').onclick = () => intro();
+startIntro();
+}

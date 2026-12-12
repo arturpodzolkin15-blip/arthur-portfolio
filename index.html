@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arthur Podzolkin — Cinematographer</title>
+<meta name="claude:search" content="A dark navy cinematographer portfolio. Each work plays full screen and a rounded 3:2 frame acts as a window onto it with large serif titles and quiet red accents; a list view shows a floating preview, and a custom player shows timecode and credits. It resembles a film DoP showreel website.">
+<meta name="description" content="Arthur Podzolkin, Director of Photography based in Berlin. Commercials, music videos, fashion and short films.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="is-loading">
+
+<!-- Preloader: name, then the frames open between the words, then the window lands as the home frame -->
+<div id="loader" aria-hidden="true">
+  <div class="ld-bg"></div>
+  <div class="ld-drift"></div>
+  <div class="ld-count"><span class="reel"><span class="col"></span></span><span class="reel"><span class="col"></span></span><span class="reel"><span class="col"></span></span></div>
+  <div class="ld-name"><span class="ld-a" data-t="Arthur"></span><span class="ld-win"><img alt=""></span><span class="ld-b" data-t="Podzolkin"></span></div>
+  <p class="mono ld-role">Director of Photography</p>
+  <div class="ld-bar"><i></i></div>
+</div>
+
+<div id="bg" aria-hidden="true"></div>
+
+<header class="top">
+  <a href="#" class="logo" data-go="work">Arthur Podzolkin<sup class="mono">DoP</sup></a>
+  <nav class="mono">
+    <a href="#" data-go="work" class="on">Work</a>
+    <a href="#" data-go="reel">Reel</a>
+    <a href="#" data-go="about">About</a>
+    <a href="#" data-go="contact">Contact</a>
+  </nav>
+</header>
+
+<main>
+  <section id="slider" class="view on" aria-label="Selected works">
+    <div class="stage">
+      <div class="s-left"><h2 class="s-title"></h2></div>
+      <div class="center">
+        <div class="meta mono"><span class="m-artist"></span><span class="m-year dim"></span></div>
+        <button class="frame" aria-label="Play film">
+          <div class="frame-inner"></div>
+          
+          <span class="frame-play mono"><i></i>Play</span>
+        </button>
+        <div class="meta mono"><span class="m-num"></span><span class="m-client dim"></span></div>
+      </div>
+      <div class="s-right"></div>
+      <div class="hint" aria-hidden="true"><span class="h-d">Scroll</span><span class="h-m">Swipe</span><i></i></div>
+    </div>
+  </section>
+
+  <section id="list" class="view" aria-label="All works"><ul></ul><div class="float" aria-hidden="true"><img alt=""></div></section>
+</main>
+
+<footer class="bottom mono">
+  <div class="toggle"><button data-view="slider" class="on">Frames</button><button data-view="list">List</button></div>
+  <div class="filters"></div>
+  <span class="tc"><i class="rec"></i><span class="dim">Berlin</span> <span id="tc">00:00:00:00</span></span>
+</footer>
+
+<section id="about" class="panel page" aria-label="About" aria-hidden="true">
+  <div class="pg-bg"><img src="img/portrait.webp" alt=""></div>
+  <div class="pg-hero">
+    <p class="mono pg-kicker">About</p>
+    <h2 class="pg-name">Arthur Podzolkin</h2>
+    <div class="pg-row mono"><span>Director of Photography</span><span class="red">●</span><span>Berlin</span><span class="red">●</span><span>Commercial · Music · Film</span></div>
+  </div>
+  <div class="pg-body">
+    <p>Arthur Podzolkin is a Director of Photography based in Berlin, shooting commercials, music videos, fashion and short films.</p>
+    <p>He works close to the director from the first treatment: building the look together, then lighting it with restraint. Natural sources pushed to their edges, skin that keeps its texture, and a camera that stays near the people in front of it.</p>
+    <p>Recent work includes the short film <em>Borderlin</em> for Esse Production House, campaigns with the agency 99views, and music videos for Sophi Lozina and Future Zoo.</p>
+    <p class="mono dim pg-clients">Selected collaborators — 99views · Esse Production House · Godspeed Labs · Le Fou Production House</p>
+    <p><button class="mono dim replay" data-intro>↺ Replay intro</button></p>
+  </div>
+</section>
+
+<section id="contactp" class="panel page" aria-label="Contact" aria-hidden="true">
+  <div class="pg-bg"><video src="video/le-cri-loop.mp4" muted loop playsinline autoplay></video></div>
+  <div class="pg-contact">
+    <div class="pc"><h3>Email</h3><p class="mono"><a class="em" href="mailto:artur.podzolkin15@gmail.com">artur.podzolkin15@gmail.com</a></p></div>
+    <div class="pc"><h3>Phone</h3><p class="mono"><a href="tel:+4915224743901">+49 152 24743901</a></p></div>
+    <div class="pc"><h3>Based in</h3><p class="mono">Berlin<br><span class="dim">Available worldwide</span></p></div>
+  </div>
+</section>
+
+<div id="player" aria-hidden="true" role="dialog" aria-label="Video player">
+  <div class="p-top mono">
+    <span><span class="p-count red"></span> <span class="p-title"></span></span>
+    <span class="p-actions"><button class="p-info">Credits</button><button class="p-close" aria-label="Close">✕</button></span>
+  </div>
+  <div class="p-screen"><div class="p-media"></div><div class="p-note mono"></div></div>
+  <aside class="p-panel"><p class="mono red p-kind"></p><h3 class="p-ptitle"></h3><dl class="mono"></dl></aside>
+  <div class="p-bar mono">
+    <button class="p-play ic" aria-label="Play or pause"></button>
+    <span class="p-time">00:00:00:00</span>
+    <div class="p-track"><div class="p-buf"></div><div class="p-fill"></div></div>
+    <span class="p-dur dim">00:00:00:00</span>
+    <button class="p-mute ic" aria-label="Mute"></button>
+    <button class="p-full ic" aria-label="Full screen"><svg viewBox="0 0 16 16"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" fill="none" stroke="currentColor"/></svg></button>
+    <span class="p-nav"><button class="p-prev ic" aria-label="Previous"><svg viewBox="0 0 16 16"><path d="M11 2L5 8l6 6" fill="none" stroke="currentColor"/></svg></button><button class="p-next ic" aria-label="Next"><svg viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" fill="none" stroke="currentColor"/></svg></button></span>
+  </div>
+</div>
+
+<div id="cursor" class="mono" aria-hidden="true"><span><i></i>Play</span></div>
+
+<script src="js/works.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
