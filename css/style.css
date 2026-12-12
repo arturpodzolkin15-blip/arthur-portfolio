@@ -552,3 +552,6 @@ html,body{overscroll-behavior:none}
 #wait .w-cap{position:fixed;left:0;top:0;color:var(--dim);will-change:transform}
 #wait .w-cap::after{content:'';animation:dots 1.2s steps(4) infinite}
 @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+
+/* no navy blink in the frame when changing works; the clips crossfade instead */
+.frame.cut::before{animation:none}

@@ -5,6 +5,9 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const pad = (n, l = 2) => String(n).padStart(l, '0');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const img = w => w.image || `img/${w.slug}.webp`;
+// phones and slow/data-saver connections get the lighter 1280 px loops; big screens get the full-quality ones
+const lite = () => innerWidth <= 820 || !!(navigator.connection && (navigator.connection.saveData || /2g|3g/.test(navigator.connection.effectiveType || '')));
+const loopSrc = w => w.loop && (lite() ? w.loop.replace(/^video\//, 'video/sm/') : w.loop);
 const tc = s => { s = Math.max(0, s || 0); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(Math.floor(s) % 60)}:${pad(Math.floor((s % 1) * 25))}`; };
 // Inside a sandboxed preview frame third-party players are blocked: show stills there.
 const PREVIEW = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
@@ -91,7 +94,7 @@ function startIntro() {
 
 /* ---------- slow connection: until the first film can show, a frame drifts and bounces round the screen ---------- */
 function firstFrameReady() {
-  const w = items[0] || W[0], loop = w.loop;
+  const w = items[0] || W[0], loop = loopSrc(w);
   const still = new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = img(w); });
   const film = !loop ? Promise.resolve() : new Promise(r => {
     const v = document.createElement('video');
@@ -167,13 +170,23 @@ function bgEmbed(v) {
   return f;
 }
 // w: work; live=false for quick hover changes (list view) where only stills/loops are used
+// fetch the next work's still and loop ahead of time, so scrolling lands on a ready picture
+const warmed = new Map();
+function warm(w) {
+  if (!w || warmed.has(w.slug)) return;
+  const i = new Image(); i.src = img(w);
+  let v = null;
+  if (w.loop) { v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = loopSrc(w); v.load(); }
+  warmed.set(w.slug, v);
+  if (warmed.size > 3) { const [k, old] = warmed.entries().next().value; if (old) { old.removeAttribute('src'); old.load(); } warmed.delete(k); }
+}
 function setBg(w, live = true) {
   const key = w.slug + live; if (key === bgKey) return; bgKey = key;
   clearTimeout(bgTimer);
   const l = document.createElement('div'); l.className = 'bgl';
   // one full-screen clip; the frame in the centre is a window onto it
   l.innerHTML = live && w.loop
-    ? `<video src="${esc(w.loop)}" poster="${esc(img(w))}" muted loop playsinline autoplay></video>`
+    ? `<video src="${esc(loopSrc(w))}" preload="auto" poster="${esc(img(w))}" muted loop playsinline autoplay></video>`
     : `<img src="${esc(img(w))}" alt="">`;
   const v = l.querySelector('video');
   if (v) {
@@ -183,7 +196,10 @@ function setBg(w, live = true) {
   }
   bg.appendChild(l);
   requestAnimationFrame(() => requestAnimationFrame(() => l.classList.add('on')));
-  $$('.bgl', bg).slice(0, -1).forEach(o => { o.classList.remove('on'); setTimeout(() => o.parentNode && o.parentNode.removeChild(o), 1500); });
+  // the old clip stays fully visible underneath while the new one fades in on top: no dip to the background colour
+  const olds = $$('.bgl', bg).slice(0, -1);
+  setTimeout(() => olds.forEach(o => o.parentNode && o.parentNode.removeChild(o)), 1600);
+  if (live) warm(items[(idx + 1) % items.length]);
   // no loop file: stream the film itself muted, full screen
   if (live && !w.loop) bgTimer = setTimeout(() => { const f = bgEmbed(w.video); if (f && l.isConnected) l.appendChild(f); }, 1400);
 }
@@ -298,7 +314,11 @@ const about = $('#about'), contactp = $('#contactp');
 function openPage(el) {
   [about, contactp].forEach(p => { const on = p === el; p.classList.toggle('on', on); p.setAttribute('aria-hidden', String(!on)); });
   el.scrollTop = 0; document.body.classList.add('paged');
-  const v = el.querySelector('video'); if (v) v.play().catch(() => {});
+  const v = el.querySelector('video');
+  if (v) {                                   // contact film loads only when the page is opened
+    if (!v.src && v.dataset.src) { const fake = { loop: v.dataset.src }; v.src = loopSrc(fake); }
+    v.muted = true; v.play().catch(() => {});
+  }
 }
 function closeAbout() { document.body.classList.remove('paged'); [about, contactp].forEach(p => { p.classList.remove('on'); p.setAttribute('aria-hidden', 'true'); }); }
 const pageOpen = () => about.classList.contains('on') || contactp.classList.contains('on');
