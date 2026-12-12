@@ -257,9 +257,10 @@ const loadScript = src => new Promise((res, rej) => {
   if (document.querySelector(`script[src="${src}"]`)) return res();
   const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = rej; document.head.appendChild(s);
 });
+let scrubbing = false;
 function setProgress(t, d, b) {
   if (d) dur = d;
-  if (t != null) { $('.p-time').textContent = tc(t); $('.p-fill').style.width = dur ? (t / dur * 100) + '%' : 0; }
+  if (t != null && !scrubbing) { $('.p-time').textContent = tc(t); $('.p-fill').style.width = dur ? (t / dur * 100) + '%' : 0; }
   $('.p-dur').textContent = tc(dur);
   if (b != null) $('.p-buf').style.width = b * 100 + '%';
 }
@@ -388,7 +389,22 @@ $('.p-sound').onclick = () => api && api.mute(false);
 $('.p-full').onclick = () => {
   try { const f = document.fullscreenElement ? document.exitFullscreen() : P.requestFullscreen(); if (f && f.catch) f.catch(() => {}); } catch (e) {}
 };
-$('.p-track').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); api && api.seek((e.clientX - r.left) / r.width); });
+// scrub: press and drag along the timeline (mouse, pen or finger); the picture follows while you drag
+(() => {
+  const tr = $('.p-track'); let lastSeek = 0;
+  const frac = e => { const r = tr.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+  const preview = f => { $('.p-fill').style.width = f * 100 + '%'; if (dur) $('.p-time').textContent = tc(f * dur); };
+  tr.addEventListener('pointerdown', e => {
+    if (!api) return; scrubbing = true; tr.setPointerCapture(e.pointerId); P.classList.add('scrub'); wake();
+    const f = frac(e); preview(f); api.seek(f); lastSeek = performance.now(); e.preventDefault();
+  });
+  tr.addEventListener('pointermove', e => {
+    if (!scrubbing) return; const f = frac(e); preview(f); wake();
+    if (performance.now() - lastSeek > 120) { api && api.seek(f); lastSeek = performance.now(); }
+  });
+  const end = e => { if (!scrubbing) return; scrubbing = false; P.classList.remove('scrub'); api && api.seek(frac(e)); };
+  tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end);
+})();
 function wake() { P.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => P.classList.add('idle'), 2600); }
 P.addEventListener('mousemove', wake); P.addEventListener('touchstart', wake, { passive: true });
 

@@ -509,3 +509,8 @@ html,body{overscroll-behavior:none}
 #player.muted .p-sound{display:inline-flex}
 #player.zoom .p-sound{opacity:0}
 .pg-contact .em,.pc a{border-bottom:0;text-decoration:none}
+
+.p-track{touch-action:none;-webkit-user-select:none;user-select:none}
+#player.scrub .p-fill{transition:none}
+#player.scrub .p-track{cursor:grabbing}
+@media (max-width:820px){.p-track{height:30px}}
