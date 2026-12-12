@@ -62,46 +62,37 @@ function intro() {
     loader.classList.add('split');
     const wimg = $('.ld-win img'); let k = 0;
     const flash = setInterval(() => { wimg.src = img(W[k++ % W.length]); }, 85);
-    at(T.land - T.split - 150, () => {   // last cut: the home film appears, seen only through the window
+    at(T.land - T.split - 150, () => {   // last cut: the home film itself, seen only through the window
       clearInterval(flash);
       const win = $('.ld-win'), r = win.getBoundingClientRect();
-      const rv = document.createElement('div'); rv.className = 'ld-reveal';
-      rv.innerHTML = `<img src="${esc(img(items[0]))}" alt="">`;
-      rv.style.clipPath = clipTo(r, 0);
-      document.body.appendChild(rv);
+      document.body.classList.add('instant');
+      closeAbout(); setView('slider'); go(0, true);
+      const v = $('#bg .bgl:last-child video');
+      if (v) { v.pause(); try { v.currentTime = 0; } catch (e) {} }
+      bg.style.clipPath = clipTo(r, 0);
+      loader.classList.add('see-through');
       win.style.visibility = 'hidden';
     });
   });
-  at(T.land, () => {               // the window lands exactly on the home frame
-    document.body.classList.add('instant');
-    closeAbout(); setView('slider'); go(0, true);
-    document.body.classList.remove('is-loading');
-    at(1500, () => document.body.classList.remove('instant'));
-    const win = $('.ld-win'), rv = $('.ld-reveal') || document.createElement('div'), r1 = win.getBoundingClientRect(), r2 = $('.frame').getBoundingClientRect();
+  at(T.land, () => {               // everything arrives at once: the picture opens to full screen, the page slides into place
+    const r1 = $('.ld-win').getBoundingClientRect();
     loader.classList.add('land');
-    // hold the home film on its first frame (the same picture as in the window) until the reveal is complete
-    const hv = () => $('#bg .bgl:last-child video');
-    at(60, () => { const v = hv(); if (v) { v.pause(); try { v.currentTime = 0; } catch (e) {} } });
-    // 1) the window glides onto the home frame  2) a breath  3) the picture spreads from the frame to the whole screen
-    rv.animate([{ clipPath: clipTo(r1, 0) }, { clipPath: clipTo(r2, 10) }],
-               { duration: 850, easing: 'cubic-bezier(.83,0,.17,1)', fill: 'forwards' });
+    document.body.classList.remove('is-loading');
+    document.body.classList.add('ui-in');
     const full = { top: 0, left: 0, right: innerWidth, bottom: innerHeight };
-    at(1150, () => rv.animate([{ clipPath: clipTo(r2, 10) }, { clipPath: clipTo(full, 0) }],
-               { duration: 1300, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'forwards' }));
-    at(2500, () => {                 // fully open: drop the loader underneath, then let the live home show through
-      loader.classList.add('gone-now');
-      const v = hv(); if (v) v.play().catch(() => {});
-      rv.classList.add('out');
-      at(800, () => rv.parentNode && rv.parentNode.removeChild(rv));
-    });
-    at(2600, () => {
+    const open = bg.animate([{ clipPath: clipTo(r1, 0) }, { clipPath: clipTo(full, 0) }],
+                            { duration: 900, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' });
+    const v = $('#bg .bgl:last-child video'); if (v) v.play().catch(() => {});
+    open.onfinish = () => { bg.style.clipPath = ''; open.cancel(); };
+    at(700, () => loader.classList.add('gone-now'));
+    at(1300, () => {
+      document.body.classList.remove('instant', 'ui-in');
       loader.parentNode && loader.parentNode.removeChild(loader); introBusy = false;
       const h = location.hash.slice(1);                        // /#about or /#contact open that page (links from the 404)
       if (h === 'about' || h === 'contact') { const a = $(`nav a[data-go=${h}]`); a && a.click(); }
     });
   });
 }
-// start only once the page is actually on screen, so the intro is never missed in a background tab
 // clip-path that shows only the given rectangle of the screen
 const clipTo = (r, rad) => `inset(${r.top.toFixed(1)}px ${(innerWidth - r.right).toFixed(1)}px ${(innerHeight - r.bottom).toFixed(1)}px ${r.left.toFixed(1)}px round ${rad}px)`;
 function startIntro() {
