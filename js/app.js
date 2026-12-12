@@ -85,7 +85,72 @@ function intro() {
 function startIntro() {
   if (document.visibilityState !== 'visible') return document.addEventListener('visibilitychange', startIntro, { once: true });
   const go2 = () => setTimeout(intro, 150);
-  document.fonts && document.fonts.ready ? document.fonts.ready.then(go2) : go2();
+  const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  Promise.all([fonts, firstFrameReady()]).then(go2);
+}
+
+/* ---------- slow connection: until the first film can show, a frame drifts and bounces round the screen ---------- */
+function firstFrameReady() {
+  const w = items[0] || W[0], loop = w.loop;
+  const still = new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = img(w); });
+  const film = !loop ? Promise.resolve() : new Promise(r => {
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    ['canplaythrough', 'loadeddata', 'error'].forEach(e => v.addEventListener(e, r, { once: true }));
+    v.src = loop; v.load();
+  });
+  const ready = Promise.race([Promise.all([still, film]), new Promise(r => setTimeout(r, 20000))]);
+  let wait = null;
+  const t = setTimeout(() => { wait = slowWait(); }, 1200);       // fast connections never see it
+  return ready.then(() => { clearTimeout(t); return wait && wait.stop(); });
+}
+function slowWait() {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el = document.createElement('div'); el.id = 'wait';
+  const GH = reduce ? 0 : 6, pool = W.slice().sort(() => Math.random() - .5);
+  const src = w => `img/streak/${w.slug}.webp`;
+  el.innerHTML = Array.from({ length: GH }, (_, i) =>
+      `<i class="w-box w-ghost" style="opacity:${(.42 * (1 - i / GH) ** 1.6).toFixed(3)};filter:blur(${(1.5 + i * 1.6).toFixed(1)}px)"><img alt=""></i>`).join('') +
+    `<i class="w-box w-main"><img alt=""></i><p class="w-cap mono">Loading</p>`;
+  document.body.appendChild(el);
+  const boxes = $$('.w-box', el), main = $('.w-main', el), cap = $('.w-cap', el);
+  // only show works whose small trail image has arrived, so a slow line never flashes empty frames
+  const got = [];
+  (function next(j) {                              // one at a time, so they don't crowd out the film itself
+    if (j >= pool.length || !el.isConnected) return;
+    const i = new Image();
+    i.onload = () => { got.push(i.src); if (got.length === 1) setWork(); next(j + 1); };
+    i.onerror = () => next(j + 1);
+    i.src = src(pool[j]);
+  })(0);
+  let k = 0;
+  const setWork = () => { if (!got.length) return; const s = got[k++ % got.length]; boxes.forEach(b => { b.firstChild.src = s; }); };
+  requestAnimationFrame(() => el.classList.add('on'));
+  let bw = main.offsetWidth, bh = main.offsetHeight, run = true, raf = 0;
+  let x = Math.random() * (innerWidth - bw), y = Math.random() * (innerHeight - bh - 30);
+  const sp = () => Math.max(110, Math.min(220, innerWidth * .14));
+  let vx = sp() * (Math.random() < .5 ? -1 : 1), vy = sp() * .72 * (Math.random() < .5 ? -1 : 1), last = performance.now();
+  const hist = [], put = (e, px, py) => { e.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0)`; };
+  const onResize = () => { bw = main.offsetWidth; bh = main.offsetHeight; vx = Math.sign(vx) * sp(); vy = Math.sign(vy) * sp() * .72; };
+  addEventListener('resize', onResize);
+  function tick(now) {
+    if (!run) return;
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!reduce) { x += vx * dt; y += vy * dt; } else { x = (innerWidth - bw) / 2; y = (innerHeight - bh) / 2; }
+    const mx = innerWidth - bw, my = innerHeight - bh - 26; let hit = false;
+    if (x <= 0) { x = 0; vx = Math.abs(vx); hit = true; } if (x >= mx) { x = mx; vx = -Math.abs(vx); hit = true; }
+    if (y <= 0) { y = 0; vy = Math.abs(vy); hit = true; } if (y >= my) { y = my; vy = -Math.abs(vy); hit = true; }
+    if (hit && !reduce) setWork();                                  // every bounce shows the next work, like the old DVD logo
+    put(main, x, y); put(cap, x, y + bh + 10);
+    hist.unshift([x, y]); if (hist.length > GH * 3 + 1) hist.pop();
+    boxes.forEach((b, i) => { if (b !== main) { const h = hist[Math.min(hist.length - 1, (i + 1) * 3)]; put(b, h[0], h[1]); } });
+    raf = requestAnimationFrame(tick);
+  }
+  raf = requestAnimationFrame(tick);
+  return { stop: () => new Promise(r => {
+    el.classList.remove('on');
+    setTimeout(() => { run = false; cancelAnimationFrame(raf); removeEventListener('resize', onResize); el.parentNode && el.parentNode.removeChild(el); r(); }, 600);
+  }) };
 }
 addEventListener('hashchange', () => { if (location.hash === '#intro') intro(); });
 
