@@ -64,7 +64,7 @@ window.WORKS = [
   { slug: 'nima-berlin', ar: 16/9, title: 'Nima Berlin', cat: 'commercial', kind: 'E-commerce',
     client: '99views', year: '',
     credits: [['Director of Photography', 'Arthur Podzolkin'], ['Agency', '99views']],
-    video: { type: 'wistia', id: 'zg7dzas94o' } }
+    video: { type: 'vimeo', id: '1254813762' } }
 ];
 
 // Short muted loops for the home frame and background, cut from the original masters: video/<slug>-loop.mp4.
