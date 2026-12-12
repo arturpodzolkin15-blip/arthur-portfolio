@@ -189,7 +189,7 @@ function renderList() {
 }
 renderList();
 const list = $('#list');
-list.addEventListener('click', e => { const li = e.target.closest('li'); if (li) openPlayer(items, +li.dataset.i, getComputedStyle(float).opacity > .5 ? float : li); });
+list.addEventListener('click', e => { const li = e.target.closest('li'); if (li) openPlayer(items, +li.dataset.i, li); });
 // touch: no hover, so the background follows the row you touch, and the row nearest the middle while scrolling
 const touchy = matchMedia('(hover: none)').matches;
 function pickRow(li) {
@@ -208,15 +208,12 @@ list.addEventListener('scroll', () => {
   });
 }, { passive: true });
 list.addEventListener('keydown', e => { const li = e.target.closest('li'); if (li && e.key === 'Enter') openPlayer(items, +li.dataset.i); });
+// hover: no floating thumbnail, the full-screen background becomes that work's loop
+let hovT = 0;
 list.addEventListener('mousemove', e => {
-  const li = e.target.closest('li');
-  float.style.left = e.clientX + 'px'; float.style.top = e.clientY + 'px';
-  if (!li) return float.classList.remove('on');
-  const w = items[+li.dataset.i];
-  if (fimg.getAttribute('src') !== img(w)) fimg.src = img(w);
-  float.classList.add('on'); setBg(w, false);
+  const li = e.target.closest('li'); if (!li || li.classList.contains('cur')) return;
+  clearTimeout(hovT); hovT = setTimeout(() => pickRow(li), 90);
 });
-list.addEventListener('mouseleave', () => float.classList.remove('on'));
 
 function setView(v) {
   $$('.view').forEach(x => x.classList.toggle('on', x.id === v));
@@ -260,6 +257,8 @@ const loadScript = src => new Promise((res, rej) => {
   const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = rej; document.head.appendChild(s);
 });
 let scrubbing = false;
+// the player takes each film's own shape, so nothing is ever letter- or pillar-boxed
+const setAR = r => { if (r > .3 && r < 4) media.style.setProperty('--ar', r); };
 function setProgress(t, d, b) {
   if (d) dur = d;
   if (t != null && !scrubbing) { $('.p-time').textContent = tc(t); $('.p-fill').style.width = dur ? (t / dur * 100) + '%' : 0; }
@@ -298,6 +297,7 @@ async function mount(w) {
     const shield = Object.assign(document.createElement('div'), { className: 'shield' });
     media.append(f, shield);
     const vp = new Vimeo.Player(f); let playing = true, muted = false;
+    if (!w.ar) Promise.all([vp.getVideoWidth(), vp.getVideoHeight()]).then(([a, b]) => b && setAR(a / b)).catch(() => {});
     vp.on('timeupdate', d => setProgress(d.seconds, d.duration));
     vp.on('progress', d => setProgress(null, d.duration, d.percent));
     vp.on('play', () => { setPlaying(playing = true); Promise.all([vp.getMuted(), vp.getVolume()]).then(([m, v]) => setMuted(muted = m || v === 0)).catch(() => {}); });
@@ -315,7 +315,7 @@ async function mount(w) {
     return new Promise(res => {
       (window._wq = window._wq || []).push({ id: v.id, options: { autoPlay: true, playbar: false, playButton: false, smallPlayButton: false, volumeControl: false, fullscreenButton: false, settingsControl: false, controlsVisibleOnLoad: false, playerColor: '0a1120', videoFoam: false, fitStrategy: 'cover' },
         onReady: wv => {
-          let muted = false;
+          let muted = false; if (!w.ar) try { setAR(wv.aspect()); } catch (e) {}
           wv.bind('timechange', t => setProgress(t, wv.duration()));
           wv.bind('play', () => { setPlaying(true); setMuted(muted = wv.isMuted() || wv.volume() === 0); });
           wv.bind('mutechange', m => setMuted(muted = !!m)); wv.bind('pause', () => setPlaying(false)); wv.bind('end', () => next());
@@ -337,7 +337,7 @@ function fill(w, i, n) {
 function show(i) {
   if (api) api.destroy();
   pi = (i + plist.length) % plist.length; const w = plist[pi];
-  fill(w, pi, plist.length); setMuted(false); setPlaying(true); mount(w);
+  fill(w, pi, plist.length); setAR(w.ar || 16 / 9); setMuted(false); setPlaying(true); mount(w);
 }
 function openPlayer(lst, i, from) {
   plist = lst; P.classList.remove('info');
