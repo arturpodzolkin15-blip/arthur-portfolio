@@ -309,7 +309,7 @@ async function mount(w) {
     const shield = Object.assign(document.createElement('div'), { className: 'shield' });
     media.append(d, shield);
     return new Promise(res => {
-      (window._wq = window._wq || []).push({ id: v.id, options: { autoPlay: true, playbar: false, playButton: false, smallPlayButton: false, volumeControl: false, fullscreenButton: false, settingsControl: false, controlsVisibleOnLoad: false, playerColor: '0a1120', videoFoam: false, fitStrategy: 'contain' },
+      (window._wq = window._wq || []).push({ id: v.id, options: { autoPlay: true, playbar: false, playButton: false, smallPlayButton: false, volumeControl: false, fullscreenButton: false, settingsControl: false, controlsVisibleOnLoad: false, playerColor: '0a1120', videoFoam: false, fitStrategy: 'cover' },
         onReady: wv => {
           let muted = false;
           wv.bind('timechange', t => setProgress(t, wv.duration()));
