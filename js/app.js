@@ -65,7 +65,7 @@ function intro() {
     document.body.classList.remove('is-loading');
     at(1500, () => document.body.classList.remove('instant'));
     const win = $('.ld-win'), r1 = win.getBoundingClientRect(), r2 = $('.frame').getBoundingClientRect();
-    const hold = document.createElement('span'); hold.style.cssText = `width:${r1.width}px;flex:none`; win.before(hold);
+    const hold = document.createElement('span'); hold.style.cssText = `width:${r1.width}px;height:${r1.height}px;flex:none`; win.before(hold);
     Object.assign(win.style, { position: 'fixed', left: r1.left + 'px', top: r1.top + 'px', width: r1.width + 'px', height: r1.height + 'px', margin: 0 });
     loader.classList.add('land');
     win.animate([{ left: r1.left + 'px', top: r1.top + 'px', width: r1.width + 'px', height: r1.height + 'px' },
