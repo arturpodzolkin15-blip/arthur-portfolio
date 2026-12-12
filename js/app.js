@@ -335,6 +335,12 @@ function openPage(el) {
   }
 }
 function closeAbout() { document.body.classList.remove('paged'); [about, contactp].forEach(p => { p.classList.remove('on'); p.setAttribute('aria-hidden', 'true'); }); }
+// About: a small 'Scroll' cue under the hero, gone once the reader moves down
+{ const more = $('#about .pg-more');
+  if (more) {
+    more.addEventListener('click', () => about.scrollTo({ top: $('#about .pg-body').offsetTop - 60, behavior: 'smooth' }));
+    about.addEventListener('scroll', () => about.classList.toggle('read', about.scrollTop > 40), { passive: true });
+  } }
 const pageOpen = () => about.classList.contains('on') || contactp.classList.contains('on');
 const markNav = g => $$('nav a').forEach(x => x.classList.toggle('on', x.dataset.go === g));
 $$('[data-go]').forEach(a => a.addEventListener('click', e => {
