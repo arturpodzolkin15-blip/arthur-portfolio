@@ -37,7 +37,8 @@ function intro() {
   $('.ld-drift').innerHTML = Array.from({ length: 14 }, (_, i) => {
     const near = Math.random(), sc = .55 + near * .6, dur = rnd(4.2, 9) - near * 1.8;
     const k = (1 + (9 - dur) * .12).toFixed(2), side = i % 2 ? rnd(64, 92) : rnd(2, 28);   // faster frames leave longer trails
-    return `<img src="img/streak/${esc(pool[i % pool.length].slug)}.webp" alt="" style="--x:${side.toFixed(1)}vw;--s:${sc.toFixed(2)};--k:${k};--d:${dur.toFixed(2)}s;--o:${(-rnd(0, dur)).toFixed(2)}s">`;
+    const src = `img/streak/${esc(pool[i % pool.length].slug)}.webp`;   // grain lives on the frame itself, masked by its shape
+    return `<i class="st" style="--x:${side.toFixed(1)}vw;--s:${sc.toFixed(2)};--k:${k};--d:${dur.toFixed(2)}s;--o:${(-rnd(0, dur)).toFixed(2)}s;--src:url(${new URL(src, location.href).href})"><img src="${src}" alt=""></i>`;
   }).join('');
 
   // rolling counter: three digit reels
