@@ -69,7 +69,7 @@ function intro() {
       document.body.classList.add('instant');
       closeAbout(); setView('slider'); go(0, true);
       const v = $('#bg .bgl:last-child video');
-      if (v) { v.pause(); try { v.currentTime = 0; } catch (e) {} }
+      if (v) { try { v.currentTime = 0; } catch (e) {} }   // start from the frame shown in the window (no pause: it would cancel autoplay)
       bg.style.clipPath = clipTo(r, 0);
       loader.classList.add('see-through');
       win.style.visibility = 'hidden';
@@ -83,7 +83,7 @@ function intro() {
     const full = { top: 0, left: 0, right: innerWidth, bottom: innerHeight };
     const open = bg.animate([{ clipPath: clipTo(r1, 0) }, { clipPath: clipTo(full, 0) }],
                             { duration: 900, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' });
-    const v = $('#bg .bgl:last-child video'); if (v) v.play().catch(() => {});
+    const v = $('#bg .bgl:last-child video'); if (v) { try { v.currentTime = 0; } catch (e) {} v.play().catch(() => {}); }
     open.onfinish = () => { bg.style.clipPath = ''; open.cancel(); };
     at(700, () => loader.classList.add('gone-now'));
     at(1300, () => {
@@ -203,7 +203,10 @@ function setBg(w, live = true) {
   if (v) {
     v.muted = v.defaultMuted = true; v.playsInline = true; v.disablePictureInPicture = true;
     v.setAttribute('webkit-playsinline', ''); v.setAttribute('disableremoteplayback', '');
-    const p = v.play(); if (p) p.catch(() => { const i = new Image(); i.src = img(w); i.alt = ''; v.replaceWith(i); });
+    const p = v.play(); if (p) p.catch(err => {   // only a real autoplay block falls back to the still
+      if (err && err.name === 'AbortError') return;
+      const i = new Image(); i.src = img(w); i.alt = ''; v.replaceWith(i);
+    });
   }
   bg.appendChild(l);
   requestAnimationFrame(() => requestAnimationFrame(() => l.classList.add('on')));
