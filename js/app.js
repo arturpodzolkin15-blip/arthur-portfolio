@@ -264,7 +264,7 @@ function setProgress(t, d, b) {
   if (b != null) $('.p-buf').style.width = b * 100 + '%';
 }
 const setPlaying = p => { $('.p-play').innerHTML = p ? ICON.pause : ICON.play; };
-const setMuted = m => { $('.p-mute').innerHTML = m ? ICON.mute : ICON.vol; };
+const setMuted = m => { $('.p-mute').innerHTML = m ? ICON.mute : ICON.vol; P.classList.toggle('muted', !!m); };
 
 // One adapter for every source: {toggle, seek(fraction), mute(bool), muted, destroy}
 async function mount(w) {
@@ -297,11 +297,12 @@ async function mount(w) {
     const vp = new Vimeo.Player(f); let playing = true, muted = false;
     vp.on('timeupdate', d => setProgress(d.seconds, d.duration));
     vp.on('progress', d => setProgress(null, d.duration, d.percent));
-    vp.on('play', () => setPlaying(playing = true)); vp.on('pause', () => setPlaying(playing = false));
+    vp.on('play', () => { setPlaying(playing = true); Promise.all([vp.getMuted(), vp.getVolume()]).then(([m, v]) => setMuted(muted = m || v === 0)).catch(() => {}); });
+    vp.on('volumechange', d => setMuted(muted = !!(d && (d.muted || d.volume === 0)))); vp.on('pause', () => setPlaying(playing = false));
     vp.on('ended', () => next());
     vp.play().catch(() => { vp.setMuted(true); setMuted(muted = true); vp.play().catch(() => {}); });
-    shield.onclick = () => api.toggle();
-    return api = { toggle: () => playing ? vp.pause() : vp.play(), seek: x => vp.getDuration().then(d => vp.setCurrentTime(x * d)), mute: m => { vp.setMuted(m); setMuted(muted = m); }, get muted() { return muted; }, destroy: () => vp.destroy().catch(() => {}) };
+    shield.onclick = () => muted ? api.mute(false) : api.toggle();
+    return api = { toggle: () => playing ? vp.pause() : vp.play(), seek: x => vp.getDuration().then(d => vp.setCurrentTime(x * d)), mute: m => { vp.setMuted(m); if (!m) vp.setVolume(1); setMuted(muted = m); }, get muted() { return muted; }, destroy: () => vp.destroy().catch(() => {}) };
   }
   if (v.type === 'wistia') {
     await loadScript('https://fast.wistia.com/assets/external/E-v1.js');
@@ -313,10 +314,11 @@ async function mount(w) {
         onReady: wv => {
           let muted = false;
           wv.bind('timechange', t => setProgress(t, wv.duration()));
-          wv.bind('play', () => setPlaying(true)); wv.bind('pause', () => setPlaying(false)); wv.bind('end', () => next());
-          shield.onclick = () => api.toggle();
+          wv.bind('play', () => { setPlaying(true); setMuted(muted = wv.isMuted() || wv.volume() === 0); });
+          wv.bind('mutechange', m => setMuted(muted = !!m)); wv.bind('pause', () => setPlaying(false)); wv.bind('end', () => next());
+          shield.onclick = () => muted ? api.mute(false) : api.toggle();
           wv.play();
-          res(api = { toggle: () => wv.state() === 'playing' ? wv.pause() : wv.play(), seek: x => wv.time(x * wv.duration()), mute: m => { m ? wv.mute() : wv.unmute(); setMuted(muted = m); }, get muted() { return muted; }, destroy: () => wv.remove() });
+          res(api = { toggle: () => wv.state() === 'playing' ? wv.pause() : wv.play(), seek: x => wv.time(x * wv.duration()), mute: m => { if (m) wv.mute(); else { wv.unmute(); wv.volume(1); } setMuted(muted = m); }, get muted() { return muted; }, destroy: () => wv.remove() });
         } });
     });
   }
@@ -382,6 +384,7 @@ $('.p-next').onclick = next; $('.p-prev').onclick = prev;
 $('.p-info').onclick = () => P.classList.toggle('info');
 $('.p-play').onclick = () => api && api.toggle();
 $('.p-mute').onclick = () => api && api.mute(!api.muted);
+$('.p-sound').onclick = () => api && api.mute(false);
 $('.p-full').onclick = () => {
   try { const f = document.fullscreenElement ? document.exitFullscreen() : P.requestFullscreen(); if (f && f.catch) f.catch(() => {}); } catch (e) {}
 };
