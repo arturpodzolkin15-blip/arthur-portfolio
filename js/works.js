@@ -31,7 +31,7 @@ window.WORKS = [
     video: { type: 'vimeo', id: '1051902022' } },
   { slug: 'luminar', ar: 16/9, title: 'Luminar', cat: 'commercial', kind: 'Commercial',
     client: 'Luminar', year: '2026',
-    credits: [['Director of Photography', 'Arthur Podzolkin']],
+    credits: [['Director', 'Andrii Yankovskyi'], ['Director of Photography', 'Arthur Podzolkin'], ['Producer', 'Roman Kuptsov']],
     video: { type: 'vimeo', id: '1254812873' } },
   { slug: 'natural-aesthetic', ar: 16/9, title: 'Natural Aesthetic', cat: 'commercial', kind: 'Commercial',
     client: '99views', year: '2026',
