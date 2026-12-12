@@ -254,7 +254,7 @@ function go(n, first) {
   swap('.m-year', esc('Director of Photography' + (w.year ? ' · ' + w.year : '')));
   swap('.m-num', `<b>${pad(idx + 1)}</b> / ${pad(items.length)}`);
   swap('.m-client', esc(w.client === w.artist ? '' : w.client));
-  $('.s-right').innerHTML = w.award ? `<img class="award" src="${esc(w.award.src)}" alt="${esc(w.award.alt)}">` : '';
+  $('.s-right').innerHTML = w.award ? `<img class="award ${w.award.cls ? esc(w.award.cls) : ''}" src="${esc(w.award.src)}" alt="${esc(w.award.alt)}">` : '';
   frameStart = performance.now();
   if ($('#slider').classList.contains('on')) setBg(w, true);
 }

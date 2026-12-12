@@ -37,6 +37,7 @@ window.WORKS = [
   { slug: 'sophi-lozina-2pm-on-a-monday', ar: 4/3, title: '2pm on a Monday', artist: 'Sophi Lozina', cat: 'music', kind: 'Music video',
     client: 'Le Fou Production House', year: '',
     credits: [['Artist', 'Sophi Lozina'], ['Director', 'Arthur Podzolkin'], ['Director of Photography', 'Arthur Podzolkin'], ['Production', 'Le Fou Production House']],
+    award: { src: 'img/kodak.png', alt: 'Shot on Kodak film', cls: 'logo' },
     video: { type: 'vimeo', id: '1051902022' } },
   { slug: 'luminar', ar: 16/9, title: 'Luminar', cat: 'commercial', kind: 'Commercial',
     client: 'Luminar', year: '2026',
