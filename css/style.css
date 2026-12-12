@@ -493,3 +493,9 @@ html,body{overscroll-behavior:none}
 #bg video,.pg-bg video{pointer-events:none}
 #list li.cur .l-title{font-style:italic;transform:translateX(8px)}
 #list li.cur .l-num{color:var(--red)}
+@media (max-width:820px){
+  .p-bar .p-dur{display:none}
+  .p-bar .p-mute{margin-left:auto}
+  .p-bar{gap:8px 10px}
+  .p-nav{gap:0}
+}
