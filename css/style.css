@@ -508,3 +508,4 @@ html,body{overscroll-behavior:none}
 .p-sound i{width:6px;height:6px;border-radius:50%;background:var(--red)}
 #player.muted .p-sound{display:inline-flex}
 #player.zoom .p-sound{opacity:0}
+.pg-contact .em,.pc a{border-bottom:0;text-decoration:none}
