@@ -387,7 +387,7 @@ body.is-loading .top,body.is-loading .bottom{opacity:0}
 .bgl.on{opacity:1}
 .bgl img{transform:none;animation:none}
 #bg::after{background:linear-gradient(180deg,rgba(6,10,20,.35),rgba(6,10,20,0) 22%,rgba(6,10,20,0) 72%,rgba(6,10,20,.55))}
-.stage .s-left,.center .meta{position:relative;z-index:2}
+.stage .s-left,.stage .s-right,.center .meta{position:relative;z-index:2}
 .frame{z-index:1;box-shadow:0 0 0 200vmax rgba(6,10,20,.5);transition:box-shadow .8s var(--out)}
 .frame:hover{box-shadow:0 0 0 200vmax rgba(6,10,20,.62)}
 .frame-inner{background:transparent}
@@ -613,6 +613,6 @@ body.is-loading .bgl,body.instant .bgl{transition:none}
 #about.read .pg-more{opacity:0;pointer-events:none}
 
 /* festival laurel to the right of the frame */
-.s-right .award{display:block;width:clamp(110px,11vw,170px);height:auto;opacity:.9;animation:award-in 1s cubic-bezier(.2,.7,.2,1) .25s both}
+.s-right .award{display:block;width:clamp(110px,11vw,170px);height:auto;opacity:1;filter:drop-shadow(0 1px 6px rgba(0,0,0,.55));animation:award-in 1s cubic-bezier(.2,.7,.2,1) .25s both}
 @keyframes award-in{from{opacity:0;transform:translateX(14px)}}
 @media (max-width:820px){.s-right{display:block!important;order:3;justify-self:start}.s-right .award{width:92px;margin-top:6px;opacity:1}}

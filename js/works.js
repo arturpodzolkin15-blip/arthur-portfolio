@@ -56,7 +56,7 @@ window.WORKS = [
   { slug: 'future-zoo-her-running', ar: 1.337, title: 'Her Running', artist: 'Future Zoo', cat: 'music', kind: 'Music video',
     client: 'Future Zoo', year: '',
     credits: [['Artist', 'Future Zoo'], ['Director of Photography', 'Arthur Podzolkin']],
-    award: { src: 'img/award-bmva-2026-silver.png', alt: 'Silver Selection, Berlin Music Video Awards 2026' },
+    award: { src: 'img/award-bmva-2026.png', alt: 'Silver Selection, Berlin Music Video Awards 2026' },
     video: { type: 'wistia', id: '9exlcst5lw' } },
   { slug: 'arsc', ar: 5/3, title: 'ARSC', cat: 'commercial', kind: 'Commercial',
     client: 'Godspeed Labs', year: '',
