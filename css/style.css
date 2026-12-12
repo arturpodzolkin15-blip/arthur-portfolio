@@ -486,3 +486,10 @@ html,body{overscroll-behavior:none}
   #player .p-top,#player .p-bar{background:linear-gradient(rgba(4,7,13,.7),rgba(4,7,13,0))}
 }
 @media (hover:none){#cursor{display:none}}
+
+/* never show the phone's own play button on background clips */
+#bg video::-webkit-media-controls,#bg video::-webkit-media-controls-start-playback-button,#bg video::-webkit-media-controls-overlay-play-button,
+.pg-bg video::-webkit-media-controls,.pg-bg video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none;opacity:0}
+#bg video,.pg-bg video{pointer-events:none}
+#list li.cur .l-title{font-style:italic;transform:translateX(8px)}
+#list li.cur .l-num{color:var(--red)}

@@ -104,6 +104,12 @@ function setBg(w, live = true) {
   l.innerHTML = live && w.loop
     ? `<video src="${esc(w.loop)}" poster="${esc(img(w))}" muted loop playsinline autoplay></video>`
     : `<img src="${esc(img(w))}" alt="">`;
+  const v = l.querySelector('video');
+  if (v) {
+    v.muted = v.defaultMuted = true; v.playsInline = true; v.disablePictureInPicture = true;
+    v.setAttribute('webkit-playsinline', ''); v.setAttribute('disableremoteplayback', '');
+    const p = v.play(); if (p) p.catch(() => { const i = new Image(); i.src = img(w); i.alt = ''; v.replaceWith(i); });
+  }
   bg.appendChild(l);
   requestAnimationFrame(() => requestAnimationFrame(() => l.classList.add('on')));
   $$('.bgl', bg).slice(0, -1).forEach(o => { o.classList.remove('on'); setTimeout(() => o.parentNode && o.parentNode.removeChild(o), 1500); });
@@ -182,6 +188,23 @@ function renderList() {
 renderList();
 const list = $('#list');
 list.addEventListener('click', e => { const li = e.target.closest('li'); if (li) openPlayer(items, +li.dataset.i, getComputedStyle(float).opacity > .5 ? float : li); });
+// touch: no hover, so the background follows the row you touch, and the row nearest the middle while scrolling
+const touchy = matchMedia('(hover: none)').matches;
+function pickRow(li) {
+  if (!li) return; $$('#list li.cur').forEach(x => x !== li && x.classList.remove('cur'));
+  li.classList.add('cur'); setBg(items[+li.dataset.i], true);
+}
+list.addEventListener('touchstart', e => pickRow(e.target.closest('li')), { passive: true });
+let lsTick = 0;
+list.addEventListener('scroll', () => {
+  if (!touchy || lsTick) return;
+  lsTick = requestAnimationFrame(() => {
+    lsTick = 0; const mid = innerHeight / 2;
+    let best = null, bd = 1e9;
+    $$('#list li').forEach(li => { const r = li.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = li; } });
+    pickRow(best);
+  });
+}, { passive: true });
 list.addEventListener('keydown', e => { const li = e.target.closest('li'); if (li && e.key === 'Enter') openPlayer(items, +li.dataset.i); });
 list.addEventListener('mousemove', e => {
   const li = e.target.closest('li');
